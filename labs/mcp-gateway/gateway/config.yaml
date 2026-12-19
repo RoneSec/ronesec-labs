@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+# agentgateway config for the MCP Gateway lab (agentgateway v1.8.1).
+#
+# Path: AI agent -> this gateway (:3000) -> MCP server (127.0.0.1:8000) -> App API
+# The gateway:
+#   1. rejects any request without a valid token signed by the lab IdP (mcpAuthentication),
+#   2. lets each user see and call only the tools their role allows (mcpAuthorization),
+#   3. tells the MCP server who the real user is (x-lab-user header),
+#   4. logs every request with the user, role and tool name.
+
+config:
+  adminAddr: 127.0.0.1:15000   # admin API and web UI, local to this machine only
+
+# Every request is logged to the journal (journalctl -u agentgateway), with the
+# user (jwt.sub), the MCP method and the tool name built in. Add the role too:
+frontendPolicies:
+  accessLog:
+    add:
+      role: 'jwt.role'
+
+gateways:
+  default:
+    port: 3000                         # what the agent connects to
+
+mcp:
+  gateways: default
+  targets:
+  - name: demo-tools
+    mcp:
+      host: http://127.0.0.1:8000/mcp  # the MCP server, reachable only from this machine
+  policies:
+    # Tell the MCP server who the verified user is. "set" replaces any value a
+    # client tried to send itself, so it can't be spoofed through the gateway.
+    transformations:
+      request:
+        set:
+          x-lab-user: 'jwt.sub'
+    # Who are you? Only tokens signed by the lab IdP, for this gateway, are accepted.
+    mcpAuthentication:
+      issuer: lab-idp
+      audiences: [mcp-gateway]
+      jwks:
+        file: /etc/agentgateway/jwks.json
+      resourceMetadata:
+        resource: http://10.20.0.31:3000/mcp
+        bearerMethodsSupported: [header]
+    # What may you do? A tool is allowed only if an allow rule matches and no
+    # deny rule does. Tools a user may not call are also hidden from their tool list.
+    mcpAuthorization:
+      rules:
+      # Guest: no rule mentions guest, so guest gets nothing.
+      # Analyst and Engineer can read.
+      - 'mcp.tool.name == "Mcp-Tool-Read" && jwt.role in ["analyst", "engineer"]'
+      # Engineer can write.
+      - 'mcp.tool.name == "Mcp-Tool-Write" && jwt.role == "engineer"'
+      # Super Admin actions are never allowed through an agent, for any user.
+      - deny: 'mcp.tool.name == "Mcp-Tool-Super-Admin"'

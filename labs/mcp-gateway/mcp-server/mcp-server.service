@@ -1,0 +1,16 @@
+[Unit]
+Description=MCP Gateway lab - MCP server (3 demo tools)
+After=network-online.target
+
+[Service]
+# Demo 1: 0.0.0.0 (anyone on the lab network can reach it)
+# Demo 2: change to 127.0.0.1 so only the gateway on this machine can reach it
+Environment=MCP_HOST=0.0.0.0
+Environment=MCP_PORT=8000
+Environment=APP_URL=http://10.20.0.30:8080/api/tool
+ExecStart=/opt/mcp-server/venv/bin/python /opt/mcp-server/server.py
+Restart=on-failure
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target

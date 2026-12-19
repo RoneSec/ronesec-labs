@@ -1,0 +1,21 @@
+table inet labiso
+delete table inet labiso
+table inet labiso {
+  set private4 {
+    type ipv4_addr; flags interval
+    elements = { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16 }
+  }
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    iifname "labnet" ip daddr 10.20.0.0/24 accept
+    iifname "labnet" ip daddr @private4 counter drop
+    iifname "labnet" meta nfproto ipv6 counter drop
+  }
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "labnet" udp dport 67 accept
+    iifname "labnet" icmp type echo-request accept
+    iifname "labnet" ct state established,related accept
+    iifname "labnet" counter drop
+  }
+}

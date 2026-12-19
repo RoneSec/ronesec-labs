@@ -1,0 +1,13 @@
+[Unit]
+Description=MCP Gateway lab - agentgateway
+After=network-online.target mcp-server.service
+
+[Service]
+# session.env holds SESSION_KEY (encrypts MCP session IDs); created at install with openssl rand -hex 32
+EnvironmentFile=/etc/agentgateway/session.env
+ExecStart=/usr/local/bin/agentgateway -f /etc/agentgateway/config.yaml
+Restart=on-failure
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target

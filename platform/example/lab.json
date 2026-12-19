@@ -1,0 +1,8 @@
+{
+  "description": "Example lab: two Debian containers on labnet. Copy this folder to ~/labs/<name>/ and edit it.",
+  "vmid_base": 1000,
+  "machines": [
+    { "name": "ex-attacker", "type": "lxc", "cores": 1, "memory": 1024, "disk": 8 },
+    { "name": "ex-target",   "type": "lxc", "cores": 1, "memory": 512,  "disk": 8, "ip": "10.20.0.50/24" }
+  ]
+}

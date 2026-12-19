@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# lab - bring Proxmox lab setups up and down.
+# A "lab" is a folder ~/labs/<name>/ with a lab.json describing its machines.
+# Every machine it creates lives in the Proxmox pool "labs", on the isolated
+# network "labnet" (10.20.0.0/24), and carries the tag "lab-<name>".
+set -euo pipefail
+
+ENV_FILE="${PROXMOX_ENV:-$HOME/.config/proxmox/proxmox.env}"
+LABS_DIR="${LABS_DIR:-$HOME/labs}"
+NODE="${PROXMOX_NODE:-pve}"   # your Proxmox node name
+# shellcheck disable=SC1090
+set -a; . "$ENV_FILE"; set +a
+
+api() { # api METHOD PATH [curl -d args...]
+  local m=$1 p=$2; shift 2
+  local out code
+  out=$(curl -sk -X "$m" -H "Authorization: PVEAPIToken=${PROXMOX_TOKEN_ID}=${PROXMOX_TOKEN_SECRET}" \
+        -w $'\n%{http_code}' "$PROXMOX_URL$p" "$@")
+  code=${out##*$'\n'}; out=${out%$'\n'*}
+  if [[ $code != 2* ]]; then echo "API $m $p failed ($code): $out" >&2; return 1; fi
+  echo "$out"
+}
+
+wait_task() { # wait_task UPID
+  local upid=$1 enc st
+  [[ $upid == UPID* ]] || { echo "no task to wait for (got: $upid)" >&2; return 1; }
+  enc=$(jq -rn --arg u "$upid" '$u|@uri')
+  while :; do
+    st=$(api GET "/nodes/$NODE/tasks/$enc/status" | jq -r '.data.status + " " + (.data.exitstatus // "")')
+    [[ $st == stopped* ]] && break
+    sleep 1
+  done
+  [[ $st == "stopped OK" || $st == stopped\ WARNINGS* ]] || { echo "task failed: $st" >&2; return 1; }
+}
+
+guests() { # guests LAB -> lines "type vmid name status"
+  api GET "/cluster/resources?type=vm" | jq -r --arg t "lab-$1" \
+    '.data[] | select(.pool=="labs") | select((.tags // "") | split(";") | index($t)) | "\(.type) \(.vmid) \(.name) \(.status)"'
+}
+
+all_guests() {
+  api GET "/cluster/resources?type=vm" | jq -r \
+    '.data[] | select(.pool=="labs") | "\(.type) \(.vmid) \(.name) \(.status) \(.tags // "")"'
+}
+
+need_lab() { [[ -n ${1:-} ]] || { echo "usage: lab $2 <name>" >&2; exit 2; }; }
+
+cmd_ls() {
+  printf "%-16s %-6s %-6s %-20s %s\n" LAB TYPE VMID NAME STATUS
+  all_guests | while read -r type vmid name status tags; do
+    lab=$(tr ';' '\n' <<<"$tags" | sed -n 's/^lab-//p' | head -1)
+    printf "%-16s %-6s %-6s %-20s %s\n" "${lab:--}" "$type" "$vmid" "$name" "$status"
+  done | sort
+  echo; echo "Defined labs in $LABS_DIR:"; ls -1 "$LABS_DIR" 2>/dev/null | sed 's/^/  /' || true
+}
+
+next_id() { # first free id >= base
+  local id=$1 used
+  used=$(api GET "/cluster/resources?type=vm" | jq -r '.data[].vmid')
+  while grep -qx "$id" <<<"$used"; do id=$((id+1)); done
+  echo "$id"
+}
+
+cmd_create() {
+  need_lab "${1:-}" create; local lab=$1 def="$LABS_DIR/$1/lab.json"
+  [[ -f $def ]] || { echo "no definition at $def (copy $LABS_DIR/_example)" >&2; exit 1; }
+  if [[ -n $(guests "$lab") ]]; then echo "lab $lab already has machines; use 'lab up $lab'" >&2; exit 1; fi
+  local base; base=$(jq -r '.vmid_base // 1000' "$def")
+  local n; n=$(jq '.machines | length' "$def")
+  for ((i=0; i<n; i++)); do
+    local m; m=$(jq -c ".machines[$i]" "$def")
+    local type name vmid upid tags
+    type=$(jq -r '.type // "lxc"' <<<"$m"); name=$(jq -r .name <<<"$m")
+    vmid=$(next_id $((base + i)))
+    tags="lab-$lab"
+    echo "creating $type $name ($vmid)"
+    if [[ $type == lxc ]]; then
+      upid=$(api POST "/nodes/$NODE/lxc" \
+        --data-urlencode "vmid=$vmid" --data-urlencode "hostname=$name" \
+        --data-urlencode "ostemplate=$(jq -r '.template // "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"' <<<"$m")" \
+        --data-urlencode "cores=$(jq -r '.cores // 1' <<<"$m")" \
+        --data-urlencode "memory=$(jq -r '.memory // 1024' <<<"$m")" \
+        --data-urlencode "rootfs=local-lvm:$(jq -r '.disk // 8' <<<"$m")" \
+        --data-urlencode "net0=name=eth0,bridge=labnet,ip=$(jq -r '.ip // "dhcp"' <<<"$m")$(jq -r 'if .ip and .ip != "dhcp" then ",gw=10.20.0.1" else "" end' <<<"$m")" \
+        --data-urlencode "unprivileged=1" --data-urlencode "pool=labs" \
+        --data-urlencode "ssh-public-keys=$(cat "$HOME/.ssh/lab_ed25519.pub")" \
+        | jq -r .data)
+      wait_task "$upid"
+      # tags and features are only allowed once the container is in the pool
+      upid=$(api PUT "/nodes/$NODE/lxc/$vmid/config" --data-urlencode "tags=$tags" --data-urlencode "features=nesting=1" | jq -r .data)
+    else
+      local tpl; tpl=$(jq -r '.clone // empty' <<<"$m")
+      [[ -n $tpl ]] || { echo "qemu machine $name needs \"clone\": <template vmid>" >&2; exit 1; }
+      upid=$(api POST "/nodes/$NODE/qemu/$tpl/clone" \
+        --data-urlencode "newid=$vmid" --data-urlencode "name=$name" \
+        --data-urlencode "pool=labs" --data-urlencode "full=$(jq -r '.full_clone // 0' <<<"$m")" \
+        | jq -r .data)
+      wait_task "$upid"
+      upid=$(api POST "/nodes/$NODE/qemu/$vmid/config" \
+        --data-urlencode "cores=$(jq -r '.cores // 2' <<<"$m")" \
+        --data-urlencode "memory=$(jq -r '.memory // 2048' <<<"$m")" \
+        --data-urlencode "net0=virtio,bridge=labnet" \
+        --data-urlencode "tags=$tags" | jq -r .data)
+    fi
+    [[ $upid == UPID* ]] && wait_task "$upid"
+  done
+  echo "created lab $lab; start it with: lab up $lab"
+}
+
+power() { # power LAB action
+  local lab=$1 action=$2
+  guests "$lab" | while read -r type vmid name status; do
+    # cluster/resources lags a few seconds; ask the guest directly
+    status=$(api GET "/nodes/$NODE/$type/$vmid/status/current" | jq -r .data.status)
+    case $action in
+      start) [[ $status == running ]] && { echo "$name already running"; continue; } ;;
+      shutdown|stop) [[ $status == stopped ]] && { echo "$name already stopped"; continue; } ;;
+    esac
+    echo "$action $name ($vmid)"
+    wait_task "$(api POST "/nodes/$NODE/$type/$vmid/status/$action" | jq -r .data)"
+  done
+}
+
+cmd_up()   { need_lab "${1:-}" up;   power "$1" start; }
+cmd_down() { need_lab "${1:-}" down; power "$1" shutdown; }
+
+cmd_ip() {
+  need_lab "${1:-}" ip
+  guests "$1" | while read -r type vmid name status; do
+    local ip="-"
+    if [[ $status == running ]]; then
+      if [[ $type == lxc ]]; then
+        ip=$(api GET "/nodes/$NODE/lxc/$vmid/interfaces" | jq -r '[.data[] | select(.name=="eth0") | .inet // empty] | first // "-"')
+      else
+        ip=$(api GET "/nodes/$NODE/qemu/$vmid/agent/network-get-interfaces" 2>/dev/null \
+             | jq -r '[.data.result[]."ip-addresses"[]? | select(."ip-address-type"=="ipv4") | ."ip-address" | select(startswith("10.20."))] | first // "-"' || echo "- (no guest agent)")
+      fi
+    fi
+    printf "%-20s %-6s %s\n" "$name" "$vmid" "$ip"
+  done
+}
+
+cmd_snap() {
+  [[ -n ${2:-} ]] || { echo "usage: lab snap <name> <snapshot>" >&2; exit 2; }
+  guests "$1" | while read -r type vmid name status; do
+    echo "snapshot $name -> $2"
+    wait_task "$(api POST "/nodes/$NODE/$type/$vmid/snapshot" --data-urlencode "snapname=$2" | jq -r .data)"
+  done
+}
+
+cmd_revert() {
+  [[ -n ${2:-} ]] || { echo "usage: lab revert <name> <snapshot>" >&2; exit 2; }
+  guests "$1" | while read -r type vmid name status; do
+    echo "revert $name -> $2"
+    wait_task "$(api POST "/nodes/$NODE/$type/$vmid/snapshot/$2/rollback" | jq -r .data)"
+  done
+}
+
+cmd_destroy() {
+  need_lab "${1:-}" destroy; local lab=$1
+  local list; list=$(guests "$lab")
+  [[ -n $list ]] || { echo "lab $lab has no machines"; return; }
+  echo "$list"
+  if [[ ${2:-} != --yes ]]; then
+    read -rp "Destroy these machines in lab $lab? type the lab name: " ans
+    [[ $ans == "$lab" ]] || { echo aborted; exit 1; }
+  fi
+  power "$lab" stop || true
+  echo "$list" | while read -r type vmid name status; do
+    echo "destroy $name ($vmid)"
+    wait_task "$(api DELETE "/nodes/$NODE/$type/$vmid?purge=1&destroy-unreferenced-disks=1" | jq -r .data)"
+  done
+}
+
+usage() {
+  cat <<EOF
+lab - manage Proxmox lab setups (pool: labs, network: labnet 10.20.0.0/24)
+
+  lab ls                     list machines per lab, and defined labs
+  lab create <name>          build machines from ~/labs/<name>/lab.json
+  lab up <name>              start every machine in the lab
+  lab down <name>            shut down every machine in the lab
+  lab ip <name>              show lab machine addresses
+  lab snap <name> <snap>     snapshot every machine
+  lab revert <name> <snap>   roll every machine back to a snapshot
+  lab destroy <name> [--yes] delete the lab's machines (definition is kept)
+EOF
+}
+
+c=${1:-help}; shift || true
+case $c in
+  ls|list) cmd_ls ;;
+  create) cmd_create "$@" ;;
+  up|start) cmd_up "$@" ;;
+  down|stop) cmd_down "$@" ;;
+  ip) cmd_ip "$@" ;;
+  snap) cmd_snap "$@" ;;
+  revert) cmd_revert "$@" ;;
+  destroy) cmd_destroy "$@" ;;
+  *) usage ;;
+esac

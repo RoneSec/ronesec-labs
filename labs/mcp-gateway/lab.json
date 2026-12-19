@@ -1,0 +1,9 @@
+{
+  "description": "MCP Gateway lab: agent -> MCP server (3 tools) -> demo app, with agentgateway for role-based tool permissions.",
+  "vmid_base": 1000,
+  "machines": [
+    { "name": "mcpgw-app",   "type": "lxc", "cores": 1, "memory": 512,  "disk": 8,  "ip": "10.20.0.30/24" },
+    { "name": "mcpgw-mcp",   "type": "lxc", "cores": 1, "memory": 1024, "disk": 8,  "ip": "10.20.0.31/24" },
+    { "name": "mcpgw-agent", "type": "lxc", "cores": 4, "memory": 6144, "disk": 24, "ip": "10.20.0.32/24" }
+  ]
+}

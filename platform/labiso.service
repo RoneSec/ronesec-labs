@@ -1,0 +1,13 @@
+[Unit]
+Description=Isolate Proxmox lab network (labnet) from home LAN and host
+After=network-online.target pve-cluster.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables-labiso.nft
+ExecStop=/usr/sbin/nft delete table inet labiso
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=MCP Gateway lab - demo backend app
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/demo-app/app.py
+Restart=on-failure
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target
