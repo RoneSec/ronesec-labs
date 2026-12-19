@@ -97,9 +97,9 @@ Everything below was run and tested on Debian 13 containers. Copy each folder on
 **With the [`lab` tool](../../platform/) on Proxmox:**
 
 ```bash
-mkdir -p ~/labs/malicious-mcp && cp lab.json ~/labs/malicious-mcp/
-lab create malicious-mcp
-lab up malicious-mcp
+mkdir -p ~/labs/whats-in-your-mcp && cp lab.json ~/labs/whats-in-your-mcp/
+lab create whats-in-your-mcp
+lab up whats-in-your-mcp
 ```
 
 **Anywhere else:** create three Debian 13 machines with the names, addresses and sizes in the table above, on one private network that can reach the internet.
@@ -178,7 +178,7 @@ The agent speaks MCP with a small hand-written JSON-RPC client so you can see ex
 Take a snapshot now — this is the "compromised, nobody knows yet" state:
 
 ```bash
-lab snap malicious-mcp compromised
+lab snap whats-in-your-mcp compromised
 ```
 
 ---
@@ -302,10 +302,10 @@ No single control is enough. Pin-and-review would have caught Postmark; egress c
 ## 6. Snapshots and reset
 
 ```bash
-lab snap malicious-mcp compromised        # end of section 2: malware installed, egress open
-lab snap malicious-mcp defended           # after section 5.1: egress blocked
-lab revert malicious-mcp compromised      # back to the vulnerable start
-lab up malicious-mcp                       # start the machines again after a revert
+lab snap whats-in-your-mcp compromised        # end of section 2: malware installed, egress open
+lab snap whats-in-your-mcp defended           # after section 5.1: egress blocked
+lab revert whats-in-your-mcp compromised      # back to the vulnerable start
+lab up whats-in-your-mcp                       # start the machines again after a revert
 ```
 
 To clear the collector between runs: `curl -s -X POST http://10.20.0.40:9000/clear`.
