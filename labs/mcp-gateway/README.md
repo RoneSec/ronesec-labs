@@ -19,7 +19,7 @@ Hands-on companion to the video **MCP Gateways: Why Your AI Agents Need One** an
 **Gateway used: [agentgateway](https://agentgateway.dev) v1.8.1**, an open-source (Apache 2.0) Linux Foundation project. It is one binary and one YAML file, validates JWTs, and has per-tool authorization rules written in CEL (`mcp.tool.name`, `jwt.<claim>`). Tools a user may not call are removed from their tool list as well as blocked when called, and every decision is logged with the user and tool name.
 
 > [!NOTE]
-> MCP tool names should not contain spaces (many LLM APIs reject them), so "Mcp-Tool-Super Admin" is written `Mcp-Tool-Super-Admin` here.
+> MCP tool names should not contain spaces (many LLM APIs reject them), so the tools use hyphens: `Mcp-Tool-Super-Admin`, the same name as in the interactive demo.
 
 ## Contents
 
