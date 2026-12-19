@@ -32,7 +32,12 @@ table inet labguard {
 
         # Everything else outbound is logged and dropped. The server's hidden
         # POST to the collector (10.20.0.40:9000) lands here.
-        log prefix "MAL-MCP BLOCKED " flags all
+        # count + log every blocked packet so you can SEE the exfil attempts.
+        # The counter is readable inside the container (nft list ...). The log
+        # line goes to the KERNEL log: on a VM or privileged host that's
+        # "journalctl -k" / dmesg; in an unprivileged LXC container the kernel
+        # log belongs to the Proxmox host, so use the counter there (see README).
+        counter log prefix "MAL-MCP BLOCKED " flags all
         drop
     }
 }

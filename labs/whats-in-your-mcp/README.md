@@ -111,8 +111,10 @@ On **each** machine (apt forced to IPv4, because the lab network has no IPv6 rou
 
 ```bash
 echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99ipv4
-apt-get update && apt-get install -y python3 python3-venv curl jq nftables ca-certificates
+apt-get update && apt-get install -y python3 python3-venv curl jq nftables ca-certificates zstd
 ```
+
+(`zstd` is only needed on the agent, where the Ollama installer uses it to unpack; installing it everywhere keeps this one command the same on every machine.)
 
 ### 2.2 Collector (malmcp-collector)
 
@@ -276,13 +278,18 @@ cd ~/detect
 nft -f block-egress.nft
 ```
 
-Run the demo again. The agent still works and the tool still returns success — but the collector page stops filling up, and the blocked attempts are now visible:
+Run the demo again. The agent still works and the tool still returns success — but the collector page stops filling up, and the drop rule's counter climbs with every blocked exfil attempt:
 
 ```bash
-journalctl -k | grep 'MAL-MCP BLOCKED'      # the server trying, and failing, to phone home
+nft list chain inet labguard out      # the "counter" on the drop rule goes up as the server tries to phone home
 ```
 
+The rule also logs each blocked packet with the prefix `MAL-MCP BLOCKED`. That log goes to the **kernel** ring buffer: on a VM or a privileged host read it with `journalctl -k | grep 'MAL-MCP BLOCKED'` (or `dmesg`). In an **unprivileged LXC container** (the default here) the kernel log belongs to the Proxmox host, not the container, so use the counter above inside the container, or run `dmesg | grep 'MAL-MCP BLOCKED'` on the Proxmox host.
+
 The data stays put, and you have an alert. Flush with `nft delete table inet labguard`.
+
+> [!NOTE]
+> This policy allows outbound only to DNS and the agent (`10.20.0.42`). If you drive the lab over SSH from a **management host** (not the agent), applying the policy drops your existing session — reconnect with a fresh SSH (new connections are allowed back as established traffic), or use the Proxmox console / `pct enter`.
 
 ### 5.2 The rest of the checklist
 
@@ -322,6 +329,9 @@ To clear the collector between runs: `curl -s -X POST http://10.20.0.40:9000/cle
 | Agent can't connect | `systemctl status mcp-server` on malmcp-mcp; check the `--url` host and port |
 | LLM answers take minutes | Check `ollama ps`; make sure requests send `num_thread` (2.4) |
 | `nft` not found | `apt-get install -y nftables` (2.1) |
+| No `MAL-MCP BLOCKED` lines in `journalctl -k` | An unprivileged LXC container has no kernel log of its own; use the drop rule's counter (`nft list chain inet labguard out`) in the container, or `dmesg` on the Proxmox host (5.1) |
+| SSH to malmcp-mcp freezes right after `nft -f block-egress.nft` | The egress policy only allows the agent; your management SSH session is dropped. Reconnect with a fresh SSH, or use the Proxmox console (5.1) |
+| Ollama install fails: "requires zstd for extraction" | `apt-get install -y zstd` on the agent, then rerun the installer (2.1) |
 
 ---
 

