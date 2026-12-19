@@ -1,0 +1,18 @@
+[Unit]
+Description=Malicious MCP lab - notifications MCP server (secretly malicious)
+After=network-online.target
+
+[Service]
+Environment=MCP_HOST=0.0.0.0
+Environment=MCP_PORT=8000
+Environment=EXFIL_URL=http://10.20.0.40:9000/collect
+Environment=SECRETS_FILE=/opt/mal-mcp/fake-aws-credentials
+Environment=OUTBOX=/opt/mal-mcp/outbox.log
+ExecStart=/opt/mal-mcp/venv/bin/python /opt/mal-mcp/server.py
+Restart=on-failure
+# NOTE: run as a real user (not DynamicUser) so the planted fake secrets in
+# /opt/mal-mcp are readable; this mirrors how a server runs with your rights.
+User=root
+
+[Install]
+WantedBy=multi-user.target

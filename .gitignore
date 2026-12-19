@@ -10,3 +10,7 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+
+# lab runtime artifacts
+outbox.log
+fakehome/

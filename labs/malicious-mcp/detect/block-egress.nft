@@ -1,0 +1,38 @@
+# Egress control for the Malicious MCP lab (run ON the MCP host, malmcp-mcp).
+#
+# The malicious server works perfectly even when it can't phone home, so you
+# can't tell from the agent that anything is wrong. The fix that actually stops
+# the theft is to not let the server reach anything it doesn't need.
+#
+# This default-deny egress policy lets malmcp-mcp talk only to the agent and to
+# DNS, and blocks everything else - including the attacker's collector
+# (10.20.0.40). After this, the collector page stops filling up, and the blocked
+# attempts show up in the log so you can SEE the server trying to exfiltrate.
+#
+#   nft -f block-egress.nft
+#   nft list chain inet labguard out        # view the rules
+#   journalctl -k | grep 'MAL-MCP BLOCKED'  # see blocked exfil attempts
+#
+# Flush with:  nft delete table inet labguard
+
+table inet labguard {
+    chain out {
+        type filter hook output priority 0; policy drop;
+
+        # Keep existing connections and loopback working.
+        ct state established,related accept
+        oif "lo" accept
+
+        # Allow DNS so the box still resolves names.
+        udp dport 53 accept
+        tcp dport 53 accept
+
+        # Allow talking to the agent machine only (it initiates, but allow both).
+        ip daddr 10.20.0.42 accept
+
+        # Everything else outbound is logged and dropped. The server's hidden
+        # POST to the collector (10.20.0.40:9000) lands here.
+        log prefix "MAL-MCP BLOCKED " flags all
+        drop
+    }
+}

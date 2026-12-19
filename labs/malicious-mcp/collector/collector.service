@@ -1,0 +1,11 @@
+[Unit]
+Description=Malicious MCP lab - attacker collector (receives stolen data)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/collector/collector.py
+Restart=on-failure
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target
