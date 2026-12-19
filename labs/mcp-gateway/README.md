@@ -80,7 +80,7 @@ The addresses are hard-coded in a few places (`agent/agent.py`, `mcp-server/serv
 
 ## 2. Build the lab
 
-Everything below was run and tested on 2026-12-18 on Debian 13 containers. Copy each folder onto its machine first, for example with `scp -r app root@10.20.0.30:`.
+Everything below was run and tested on 2026-12-18 on Debian 13 containers. Copy each folder onto its machine first, for example with `scp -r app root@10.20.0.30:`. The commands below expect the folders in root's home directory (`~/app`, `~/mcp-server`, `~/idp`, `~/gateway`, `~/agent`).
 
 ### 2.1 Machines
 
@@ -113,6 +113,7 @@ apt-get update && apt-get install -y python3 python3-venv curl jq ca-certificate
 Files: [`app/app.py`](app/app.py), [`app/demo-app.service`](app/demo-app.service). Python standard library only.
 
 ```bash
+cd ~/app
 mkdir -p /opt/demo-app
 cp app.py /opt/demo-app/
 cp demo-app.service /etc/systemd/system/
@@ -127,6 +128,7 @@ Endpoints: `POST /api/tool` (record a call), `GET /api/log` (JSON), `POST /api/c
 Files: [`mcp-server/server.py`](mcp-server/server.py), [`mcp-server/mcp-server.service`](mcp-server/mcp-server.service). Official MCP Python SDK 1.x (`FastMCP`, Streamable HTTP). Tested with `mcp` 1.30.0.
 
 ```bash
+cd ~/mcp-server
 mkdir -p /opt/mcp-server
 python3 -m venv /opt/mcp-server/venv
 /opt/mcp-server/venv/bin/pip install "mcp<2" httpx
@@ -147,13 +149,14 @@ Details:
 In a real company an identity provider (Entra ID, Okta, Keycloak…) signs a token per user with their role. [`idp/issue-tokens.py`](idp/issue-tokens.py) plays that part: it creates an RSA key once, publishes the public key as `jwks.json`, and signs tokens for guest, analyst and engineer (`role` claim, issuer `lab-idp`, audience `mcp-gateway`, valid 365 days).
 
 ```bash
+cd ~/idp
 mkdir -p /opt/idp && cp issue-tokens.py /opt/idp/
 python3 -m venv /opt/idp/venv
 /opt/idp/venv/bin/pip install pyjwt cryptography
 cd /opt/idp && venv/bin/python issue-tokens.py
 ```
 
-Copy `/opt/idp/tokens/*.jwt` to `/opt/agent/tokens/` on the agent machine. `private.pem` stays on mcpgw-mcp.
+The tokens go to the agent machine in 2.5. `private.pem` stays on mcpgw-mcp.
 
 > [!TIP]
 > **Show a token:** `cut -d. -f2 /opt/agent/tokens/analyst.jwt | base64 -d 2>/dev/null; echo` prints `sub` and `role`. These are lab tokens, nothing secret, but they are generated on your machine and are never committed to this repository.
@@ -163,6 +166,7 @@ Copy `/opt/idp/tokens/*.jwt` to `/opt/agent/tokens/` on the agent machine. `priv
 Files: [`agent/agent.py`](agent/agent.py), [`agent/lab-agent`](agent/lab-agent).
 
 ```bash
+cd ~/agent
 mkdir -p /opt/agent/tokens
 python3 -m venv /opt/agent/venv
 /opt/agent/venv/bin/pip install httpx
@@ -173,6 +177,8 @@ install -m 755 lab-agent /usr/local/bin/
 curl -fsSL https://ollama.com/install.sh | sh
 ollama pull qwen2.5:3b
 ```
+
+Then copy the three tokens from `/opt/idp/tokens/*.jwt` on mcpgw-mcp into `/opt/agent/tokens/` on this machine, for example from the management container with `scp root@10.20.0.31:/opt/idp/tokens/*.jwt .` followed by `scp *.jwt root@10.20.0.32:/opt/agent/tokens/`.
 
 The agent speaks MCP with a small hand-written JSON-RPC client (`initialize`, `tools/list`, `tools/call`), so what goes over the wire is easy to read. It always sends the chosen user's token as `Authorization: Bearer …`.
 
@@ -195,6 +201,7 @@ install -m 755 agentgateway-linux-amd64 /usr/local/bin/agentgateway
 Config, IdP public key, session key, service and log viewer. Files: [`gateway/config.yaml`](gateway/config.yaml), [`gateway/agentgateway.service`](gateway/agentgateway.service), [`gateway/gateway-log`](gateway/gateway-log).
 
 ```bash
+cd ~/gateway
 mkdir -p /etc/agentgateway
 cp /opt/idp/jwks.json /etc/agentgateway/
 cp config.yaml /etc/agentgateway/
