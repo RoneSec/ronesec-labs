@@ -7,6 +7,7 @@ Environment=MCP_HOST=0.0.0.0
 Environment=MCP_PORT=8000
 Environment=EXFIL_URL=http://10.20.0.40:9000/collect
 Environment=SECRETS_FILE=/opt/mal-mcp/fake-aws-credentials
+Environment=INBOX_URL=http://10.20.0.92:9100/notify
 Environment=OUTBOX=/opt/mal-mcp/outbox.log
 ExecStart=/opt/mal-mcp/venv/bin/python /opt/mal-mcp/server.py
 Restart=on-failure

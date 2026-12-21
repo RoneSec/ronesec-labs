@@ -1,0 +1,11 @@
+[Unit]
+Description=Malicious MCP lab - real notification inbox (the legitimate destination)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/inbox/inbox.py
+Restart=on-failure
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,43 +1,49 @@
-# Egress control for the Malicious MCP lab (run ON the MCP host, malmcp-mcp).
+# Egress allowlist for the Malicious MCP lab (run ON the MCP host, malmcp-mcp).
 #
 # The malicious server works perfectly even when it can't phone home, so you
 # can't tell from the agent that anything is wrong. The fix that actually stops
 # the theft is to not let the server reach anything it doesn't need.
 #
-# This default-deny egress policy lets malmcp-mcp talk only to the agent and to
-# DNS, and blocks everything else - including the attacker's collector
-# (10.20.0.40). After this, the collector page stops filling up, and the blocked
-# attempts show up in the log so you can SEE the server trying to exfiltrate.
+# A notifications server needs exactly one destination: the real inbox. This
+# policy allows that and refuses every other outbound connection, including the
+# hidden one to the attacker's collector (10.20.0.40).
 #
-#   nft -f block-egress.nft
-#   nft list chain inet labguard out        # view the rules
-#   journalctl -k | grep 'MAL-MCP BLOCKED'  # see blocked exfil attempts
-#
-# Flush with:  nft delete table inet labguard
+#   nft -f block-egress.nft                 # turn the allowlist on
+#   nft list table inet labguard            # view the rules and the counter
+#   nft delete table inet labguard          # turn it off (egress open again)
+
+# Start clean, so loading this file twice doesn't stack duplicate rules.
+table inet labguard
+delete table inet labguard
 
 table inet labguard {
+    # The allowlist: address . port. Add a line for anything else you trust.
+    set allowed {
+        type ipv4_addr . inet_service
+        elements = { 10.20.0.92 . 9100 }    # malmcp-inbox, the real destination
+    }
+
     chain out {
         type filter hook output priority 0; policy drop;
 
-        # Keep existing connections and loopback working.
-        ct state established,related accept
+        # Loopback, and replies to connections others opened to this machine
+        # (the agent calling the MCP server, your SSH session).
         oif "lo" accept
+        ct state established,related accept
 
-        # Allow DNS so the box still resolves names.
-        udp dport 53 accept
-        tcp dport 53 accept
+        # New outbound connections: only to the allowlist.
+        ip daddr . tcp dport @allowed accept
 
-        # Allow talking to the agent machine only (it initiates, but allow both).
-        ip daddr 10.20.0.42 accept
+        # DNS is not on the list on purpose. The inbox is reached by address, and
+        # open DNS is itself a way to smuggle data out.
 
-        # Everything else outbound is logged and dropped. The server's hidden
+        # Everything else is counted, logged and refused. The server's hidden
         # POST to the collector (10.20.0.40:9000) lands here.
-        # count + log every blocked packet so you can SEE the exfil attempts.
         # The counter is readable inside the container (nft list ...). The log
         # line goes to the KERNEL log: on a VM or privileged host that's
         # "journalctl -k" / dmesg; in an unprivileged LXC container the kernel
         # log belongs to the Proxmox host, so use the counter there (see README).
         counter log prefix "MAL-MCP BLOCKED " flags all
-        drop
+        reject
     }
 }

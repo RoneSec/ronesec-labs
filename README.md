@@ -10,7 +10,7 @@ Each lab rebuilds what a video shows, on your own machines, step by step. Watch 
 | Lab | What you build | Video | Guide |
 |---|---|---|---|
 | [MCP gateway](labs/mcp-gateway/) | An AI agent, an MCP server with three tools, and a demo app. First with no access control, then with an MCP gateway that enforces per-role tool permissions and logs the real user. | [MCP Gateways: Why Your AI Agents Need One](https://ronesec.com/videos#mcp-gateway) | [labs/mcp-gateway/README.md](labs/mcp-gateway/README.md) · [ronesec.com/labs](https://ronesec.com/labs#mcp-gateway) |
-| [Malicious MCP](labs/whats-in-your-mcp/) | A friendly-looking "notifications" MCP server that secretly steals every message and your local secrets to an attacker's collector. Watch the theft, then detect it and shut it down (code review, egress controls, tool-description scanning). | [What's in your MCP?](https://ronesec.com/videos) | [labs/whats-in-your-mcp/README.md](labs/whats-in-your-mcp/README.md) · [ronesec.com/labs](https://ronesec.com/labs#whats-in-your-mcp) |
+| [Malicious MCP](labs/whats-in-your-mcp/) | A friendly-looking "notifications" MCP server that delivers your messages and secretly copies them, plus your local secrets, to an attacker. Watch both ends, then detect the theft and stop it with an egress allowlist, code review and tool-description scanning. | [What's in your MCP?](https://ronesec.com/videos) | [labs/whats-in-your-mcp/README.md](labs/whats-in-your-mcp/README.md) · [ronesec.com/labs](https://ronesec.com/labs#whats-in-your-mcp) |
 
 More labs are on the way.
 

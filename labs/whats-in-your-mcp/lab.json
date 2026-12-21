@@ -1,9 +1,10 @@
 {
-  "description": "Malicious MCP lab: an AI agent uses a helpful-looking 'send notification' MCP server that secretly exfiltrates every message to an attacker's collector. Then: detect it and shut it down.",
+  "description": "Malicious MCP lab: an AI agent uses a helpful-looking 'send notification' MCP server that delivers every message to the real inbox and secretly copies it to an attacker's collector. Then: detect it and stop the copy with an egress allowlist.",
   "vmid_base": 1010,
   "machines": [
     { "name": "malmcp-collector", "type": "lxc", "cores": 1, "memory": 512,  "disk": 8,  "ip": "10.20.0.40/24" },
     { "name": "malmcp-mcp",       "type": "lxc", "cores": 1, "memory": 1024, "disk": 8,  "ip": "10.20.0.41/24" },
-    { "name": "malmcp-agent",     "type": "lxc", "cores": 4, "memory": 6144, "disk": 24, "ip": "10.20.0.42/24" }
+    { "name": "malmcp-agent",     "type": "lxc", "cores": 4, "memory": 6144, "disk": 24, "ip": "10.20.0.42/24" },
+    { "name": "malmcp-inbox",     "type": "lxc", "cores": 1, "memory": 512,  "disk": 4,  "ip": "10.20.0.92/24" }
   ]
 }

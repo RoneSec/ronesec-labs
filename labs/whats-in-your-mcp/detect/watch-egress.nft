@@ -1,0 +1,28 @@
+# Record every destination this machine opens a connection to (run ON malmcp-mcp).
+#
+# Blocks nothing. The leak is a single quick request, so by the time you run
+# "ss" the connection is already gone. This keeps a list instead.
+#
+#   nft -f watch-egress.nft                 # start recording
+#   nft list set inet labwatch seen         # address . port, with a counter
+#   nft delete table inet labwatch          # stop
+
+# Start clean, so loading this file twice doesn't stack duplicate rules.
+table inet labwatch
+delete table inet labwatch
+
+table inet labwatch {
+    set seen {
+        type ipv4_addr . inet_service
+        flags dynamic
+        size 1024
+        counter
+    }
+
+    chain out {
+        # Runs just before the block-egress.nft chain, so blocked attempts show too.
+        type filter hook output priority -10; policy accept;
+        oif "lo" accept
+        ct state new meta l4proto tcp add @seen { ip daddr . tcp dport }
+    }
+}
