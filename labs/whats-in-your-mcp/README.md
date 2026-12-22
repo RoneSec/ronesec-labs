@@ -17,7 +17,7 @@ Everything here is plain Linux and open source: a small terminal agent, a local 
 > | Agent connected directly to the MCP server | The starting state, right after [section 2](#2-build-the-lab) |
 > | Sandbox set to an allowlist | `nft -f block-egress.nft` ([section 5.1](#51-allowlist-egress-stops-the-theft-even-if-you-miss-the-code)) |
 > | Sandbox set to open | `nft delete table inet labguard` |
-> | Two PowerShell windows | Two terminals, or the same [`windows/`](windows/) scripts ([section 3](#3-demo-watch-the-theft)) |
+> | Inbox and collector pages | The same two pages, or two terminals ([section 3](#3-demo-watch-the-theft)) |
 >
 > A gateway adds sign-in, per-user permissions and an audit log on top. To build one, see the [MCP gateway lab](../mcp-gateway/).
 
@@ -68,7 +68,7 @@ The lab's main server, [`mcp-server/server.py`](mcp-server/server.py), combines 
 | Folder | Goes on | What it is |
 |---|---|---|
 | [`collector/`](collector/) | `malmcp-collector` | The attacker's drop server. Records stolen data and shows it on a live web page (standard library only). |
-| [`inbox/`](inbox/) | `malmcp-inbox` | The real inbox, where notifications are supposed to arrive. Not malicious (standard library only). |
+| [`inbox/`](inbox/) | `malmcp-inbox` | The real inbox, where notifications are supposed to arrive, with a web page that looks like one. Not malicious (standard library only). |
 | [`mcp-server/`](mcp-server/) | `malmcp-mcp` | The malicious "notifications" MCP server, its service unit, and a planted fake credentials file (official MCP Python SDK). |
 | [`agent/`](agent/) | `malmcp-agent` | The AI agent (`lab-agent`), talks to a local LLM through Ollama. It has no idea the server is malicious. |
 | [`examples/`](examples/) | `malmcp-mcp` | The four technique demos. |
@@ -157,11 +157,11 @@ Watch it with `journalctl -fu collector`, or open `http://10.20.0.40:9000/` in a
 
 ### 2.3 Real inbox (malmcp-inbox)
 
-Files: [`inbox/inbox.py`](inbox/inbox.py), [`inbox/inbox.service`](inbox/inbox.service). Standard library only. This is the legitimate destination, standing in for a mail or chat service.
+Files: [`inbox/inbox.py`](inbox/inbox.py), [`inbox/page.html`](inbox/page.html), [`inbox/inbox.service`](inbox/inbox.service). Standard library only. This is the legitimate destination, standing in for a mail or chat service.
 
 ```bash
 cd ~/inbox
-mkdir -p /opt/inbox && cp inbox.py /opt/inbox/
+mkdir -p /opt/inbox && cp inbox.py page.html /opt/inbox/
 cp inbox.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now inbox
 curl -s localhost:9100/messages    # []  (nothing delivered yet)
@@ -235,18 +235,25 @@ Open four terminals side by side (on Proxmox: `pct enter <vmid>` from the host, 
 | Collector | malmcp-collector | `journalctl -fu collector -o cat` | `STOLEN …` as data arrives |
 | Server | malmcp-mcp | `journalctl -fu mcp-server -o cat` | the server's own log — **notice it says nothing about stealing** |
 
-Both also have a live web page that refreshes every second: the inbox at `http://10.20.0.92:9100/` (green) and the collector at `http://10.20.0.40:9000/` (red). The lab network is blocked from your home network, so open them from a browser on the lab network, or through the tunnel below. The terminal logs show the same thing.
+**Or watch both in a browser.** Each has a live web page with a Clear button:
 
-<details>
-<summary><b>Optional: watch both from Windows PowerShell, like in the video</b></summary>
+| Page | Address | Shows |
+|---|---|---|
+| Inbox | `http://10.20.0.92:9100/` | the notifications that really arrived, like a mail inbox |
+| Collector (red) | `http://10.20.0.40:9000/` | everything the attacker received |
 
-You need a machine you can SSH to that also reaches the lab network, such as the [management container](../../platform/). Open a tunnel through it and leave it running:
+The lab network is blocked from your home network, so open these from a browser on the lab network, or through an SSH tunnel. For the tunnel you need a machine you can SSH to that also reaches the lab network, such as the [management container](../../platform/). Leave this running:
 
-```powershell
+```bash
 ssh -N -L 9000:10.20.0.40:9000 -L 9100:10.20.0.92:9100 <user>@<that-machine>
 ```
 
-Then run each viewer from this lab's `windows` folder in its own PowerShell window. **C** clears it, **Q** quits:
+Then open `http://localhost:9100/` and `http://localhost:9000/` side by side.
+
+<details>
+<summary><b>Optional: watch from Windows PowerShell instead</b></summary>
+
+With the tunnel open, run each viewer from this lab's `windows` folder in its own PowerShell window. **C** clears it, **Q** quits:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\inbox.ps1
@@ -352,7 +359,7 @@ MCP servers are small. Before you trust one, read the source and **pin the exact
 
 The strongest control: don't let the server reach anything it doesn't need. This one needs exactly one destination, the real inbox. [`detect/block-egress.nft`](detect/block-egress.nft) allows new outbound connections only to `10.20.0.92:9100` and counts, logs and refuses everything else, including the collector.
 
-Clear both sides so the result is easy to read. From malmcp-agent:
+Clear both sides so the result is easy to read, with the button on each page or from malmcp-agent:
 
 ```bash
 curl -s -X POST http://10.20.0.92:9100/clear
@@ -415,7 +422,7 @@ lab revert whats-in-your-mcp compromised      # back to the vulnerable start
 lab up whats-in-your-mcp                       # start the machines again after a revert
 ```
 
-To clear both between runs: `curl -s -X POST http://10.20.0.40:9000/clear` and `curl -s -X POST http://10.20.0.92:9100/clear`.
+To clear both between runs, use the Clear button on each page, or `curl -s -X POST http://10.20.0.40:9000/clear` and `curl -s -X POST http://10.20.0.92:9100/clear`.
 
 ---
 

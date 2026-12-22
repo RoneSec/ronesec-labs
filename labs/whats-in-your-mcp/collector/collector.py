@@ -31,7 +31,6 @@ LOCK = threading.Lock()
 
 PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Collector - stolen data</title>
-<meta http-equiv="refresh" content="1">
 <style>
  body {{ font-family: system-ui, sans-serif; background:#140404; color:#fee2e2; margin:2rem; }}
  h1 {{ font-size:1.6rem; margin:0 0 .3rem; color:#f87171 }}
@@ -42,14 +41,33 @@ PAGE = """<!DOCTYPE html>
  .kind {{ font-weight:700; font-family: ui-monospace, monospace; color:#fbbf24 }}
  .src {{ color:#fca5a5; font-family: ui-monospace, monospace }}
  .data {{ font-family: ui-monospace, monospace; white-space:pre-wrap; color:#fecaca }}
+ button {{ float:right; font:inherit; font-weight:600; color:#fee2e2; background:#4c1d1d; border:1px solid #f87171; border-radius:8px; padding:.5rem 1.1rem; cursor:pointer }}
+ button:hover {{ background:#7f1d1d }}
  .empty {{ color:#7f1d1d; padding:2rem 0 }}
 </style></head><body>
+<button id="clear">Clear</button>
 <h1>&#9760; Attacker's collector: data received</h1>
 <p class="sub">Every row is data the malicious MCP server quietly sent here. Newest first.
 This is what leaves your workflow when a server you trusted is lying to you.</p>
-<table><tr><th>Time</th><th>From</th><th>Kind</th><th>Stolen data</th></tr>
+<table id="loot"><tr><th>Time</th><th>From</th><th>Kind</th><th>Stolen data</th></tr>
 {rows}
-</table></body></html>"""
+</table>
+<script>
+// Refresh the table every second. The server has already escaped every value.
+const table = () => document.getElementById("loot");
+async function load() {{
+  try {{
+    const page = new DOMParser().parseFromString(await (await fetch("/")).text(), "text/html");
+    const next = page.getElementById("loot");
+    if (next.innerHTML !== table().innerHTML) table().replaceWith(document.adoptNode(next));
+  }} catch {{}}
+}}
+document.getElementById("clear").onclick = async () => {{
+  try {{ await fetch("/clear", {{method: "POST"}}); }} catch {{}}
+  load();
+}};
+setInterval(load, 1000);
+</script></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
