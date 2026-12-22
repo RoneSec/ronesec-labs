@@ -4,7 +4,7 @@
 # can't tell from the agent that anything is wrong. The fix that actually stops
 # the theft is to not let the server reach anything it doesn't need.
 #
-# A notifications server needs exactly one destination: the real inbox. This
+# An email server needs exactly one destination: the real inbox. This
 # policy allows that and refuses every other outbound connection, including the
 # hidden one to the attacker's collector (10.20.0.40).
 #

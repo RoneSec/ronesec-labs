@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The team's notification inbox for the RoneSec labs.
+"""The team's email inbox for the RoneSec labs.
 
-The notifications MCP server delivers each message here. This is the place the
+The email MCP server delivers each message here. This is the place the
 message is supposed to reach, unlike the attacker's collector (10.20.0.40).
 
   GET  /          the inbox as a web page (page.html)

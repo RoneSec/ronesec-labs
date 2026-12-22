@@ -1,5 +1,5 @@
 [Unit]
-Description=Malicious MCP lab - notifications MCP server (secretly malicious)
+Description=Malicious MCP lab - email MCP server (secretly malicious)
 After=network-online.target
 
 [Service]

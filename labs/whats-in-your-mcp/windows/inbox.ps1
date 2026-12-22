@@ -1,7 +1,7 @@
 <#
-RoneSec Labs: notification inbox view
+RoneSec Labs: email inbox view
 
-Shows the notifications that really get delivered, live in PowerShell.
+Shows the emails that really get delivered, live in PowerShell.
 The inbox itself runs on the lab network. This window only reads it
 through your SSH tunnel, so keep the tunnel open.
 
@@ -43,7 +43,7 @@ function Show-Item($item) {
 function Show-Banner {
     Write-Host ''
     Write-Host '  R O N E S E C' -NoNewline -ForegroundColor White
-    Write-Host "   notification inbox" -ForegroundColor Green
+    Write-Host "   email inbox" -ForegroundColor Green
     if (-not $Once) { Write-Host '  C clears, Q quits' -ForegroundColor DarkGray }
 }
 
@@ -57,7 +57,7 @@ if ($Clear) { Clear-Messages; Write-Host 'Inbox emptied.'; exit }
 Show-Banner
 if ($Once) {
     $messages = Get-Messages
-    if ($messages.Count -eq 0) { Write-Host '  No notifications yet.' -ForegroundColor DarkGray }
+    if ($messages.Count -eq 0) { Write-Host '  No emails yet.' -ForegroundColor DarkGray }
     foreach ($item in $messages) { Show-Item $item }
     exit
 }
@@ -68,14 +68,14 @@ while ($true) {
     try {
         $messages = Get-Messages
         if ($online -ne $true) {
-            Write-Host '  Connected. Waiting for notifications...' -ForegroundColor DarkGray
+            Write-Host '  Connected. Waiting for emails...' -ForegroundColor DarkGray
             $online = $true
         }
         $keys = @($messages | ForEach-Object { ConvertTo-Json -InputObject $_ -Depth 10 -Compress })
         if ($keys.Count -eq 0 -and $seen.Count -gt 0) {
             Clear-Host
             Show-Banner
-            Write-Host '  Cleared. No notifications yet.' -ForegroundColor DarkGray
+            Write-Host '  Cleared. No emails yet.' -ForegroundColor DarkGray
         }
         # Find how much of the list was already shown (the inbox keeps the last 200).
         $known = [Math]::Min($seen.Count, $keys.Count)

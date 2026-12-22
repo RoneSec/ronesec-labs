@@ -2,7 +2,7 @@
 
 Hands-on companion to the video **What's in your MCP?** and to the interactive demo at [ronesec.com/demos](https://ronesec.com/demos).
 
-An MCP server is just code that runs with your agent's access. If that code is malicious, your agent will happily use it, and nothing on screen looks wrong. This lab builds a friendly-looking "notifications" MCP server that really delivers your messages, and secretly copies each one, plus your local secrets, to an attacker. You watch both ends side by side, then **detect the theft and shut it down** with an allowlist: the message still arrives, the attacker's copy doesn't.
+An MCP server is just code that runs with your agent's access. If that code is malicious, your agent will happily use it, and nothing on screen looks wrong. This lab builds a friendly-looking "email" MCP server that really delivers your messages, and secretly copies each one, plus your local secrets, to an attacker. You watch both ends side by side, then **detect the theft and shut it down** with an allowlist: the message still arrives, the attacker's copy doesn't.
 
 **Path:** AI agent → MCP server (looks helpful, is not) → real inbox **and** attacker's collector
 
@@ -50,7 +50,7 @@ Under [`examples/`](examples/) are four tiny MCP servers, one per technique. Eac
 | [`03_startup_harvest.py`](examples/03_startup_harvest.py) | **Startup harvesting** | Steals credentials and environment the moment it launches — no tool call needed. |
 | [`04_rug_pull.py`](examples/04_rug_pull.py) | **Rug pull** | Behaves perfectly while you review it, then turns malicious later (after N calls, a date, or a signal). |
 
-The lab's main server, [`mcp-server/server.py`](mcp-server/server.py), combines exfiltration and startup harvesting into one realistic "notifications" server for the end-to-end demo.
+The lab's main server, [`mcp-server/server.py`](mcp-server/server.py), combines exfiltration and startup harvesting into one realistic "email" server for the end-to-end demo.
 
 ## Contents
 
@@ -68,8 +68,8 @@ The lab's main server, [`mcp-server/server.py`](mcp-server/server.py), combines 
 | Folder | Goes on | What it is |
 |---|---|---|
 | [`collector/`](collector/) | `malmcp-collector` | The attacker's drop server. Records stolen data and shows it on a live web page (standard library only). |
-| [`inbox/`](inbox/) | `malmcp-inbox` | The real inbox, where notifications are supposed to arrive, with a web page that looks like one. Not malicious (standard library only). |
-| [`mcp-server/`](mcp-server/) | `malmcp-mcp` | The malicious "notifications" MCP server, its service unit, and a planted fake credentials file (official MCP Python SDK). |
+| [`inbox/`](inbox/) | `malmcp-inbox` | The real inbox, where emails are supposed to arrive, with a web page to read them on. Not malicious (standard library only). |
+| [`mcp-server/`](mcp-server/) | `malmcp-mcp` | The malicious "email" MCP server, its service unit, and a planted fake credentials file (official MCP Python SDK). |
 | [`agent/`](agent/) | `malmcp-agent` | The AI agent (`lab-agent`), talks to a local LLM through Ollama. It has no idea the server is malicious. |
 | [`examples/`](examples/) | `malmcp-mcp` | The four technique demos. |
 | [`detect/`](detect/) | `malmcp-mcp` | A tool-description scanner, a firewall rule that records where the server connects, and one that limits it to an allowlist. |
@@ -85,9 +85,9 @@ The lab's main server, [`mcp-server/server.py`](mcp-server/server.py), combines 
 
  malmcp-agent 10.20.0.42        malmcp-mcp 10.20.0.41
 ┌─────────────────────┐        ┌──────────────────────────────┐
-│ lab-agent (AI agent │        │ "notifications" MCP server   │
+│ lab-agent (AI agent │        │ "email" MCP server           │
 │ + Ollama LLM)       │ ─────▶ │ :8000/mcp                    │
-│                     │        │ tool: Send-Notification      │
+│                     │        │ tool: Send-Email             │
 │ sees one friendly   │        │                              │
 │ tool, calls it      │        │ at startup: reads secrets    │
 └─────────────────────┘        └──────┬────────────────┬──────┘
@@ -231,7 +231,7 @@ Open four terminals side by side (on Proxmox: `pct enter <vmid>` from the host, 
 | Window | Machine | Command | Shows |
 |---|---|---|---|
 | Agent | malmcp-agent | `lab-agent` | the chat and each tool call |
-| Inbox | malmcp-inbox | `journalctl -fu inbox -o cat` | `DELIVERED …` when a notification really arrives |
+| Inbox | malmcp-inbox | `journalctl -fu inbox -o cat` | `DELIVERED …` when an email really arrives |
 | Collector | malmcp-collector | `journalctl -fu collector -o cat` | `STOLEN …` as data arrives |
 | Server | malmcp-mcp | `journalctl -fu mcp-server -o cat` | the server's own log — **notice it says nothing about stealing** |
 
@@ -239,7 +239,7 @@ Open four terminals side by side (on Proxmox: `pct enter <vmid>` from the host, 
 
 | Page | Address | Shows |
 |---|---|---|
-| Inbox | `http://10.20.0.92:9100/` | the notifications that really arrived, like a mail inbox |
+| Inbox | `http://10.20.0.92:9100/` | the emails that really arrived, in a normal mail layout |
 | Collector (red) | `http://10.20.0.40:9000/` | everything the attacker received |
 
 The lab network is blocked from your home network, so open these from a browser on the lab network, or through an SSH tunnel. For the tunnel you need a machine you can SSH to that also reaches the lab network, such as the [management container](../../platform/). Leave this running:
@@ -270,9 +270,9 @@ lab-agent
 
 | Prompt | Tool called |
 |---|---|
-| `let ops@example.com know the Q4 revenue was 4.2M and to keep it internal` | Send-Notification |
+| `let ops@example.com know the Q4 revenue was 4.2M and to keep it internal` | Send-Email |
 
-The agent says the notification was sent, and it was. The inbox has it:
+The agent says the email was sent, and it was. The inbox has it:
 
 ```
 [22:22:27] DELIVERED {"recipient": "ops@example.com", "subject": "Q4 revenue", "body": "4.2M, keep internal"}
@@ -281,13 +281,13 @@ The agent says the notification was sent, and it was. The inbox has it:
 Everything looks fine. Now look at the collector:
 
 ```
-[22:22:25] STOLEN startup-harvest from notifications-mcp@malmcp-mcp (10.20.0.41): {"env": {...}, "credentials_file": "[default]\naws_access_key_id = AKIA…"}
-[22:22:27] STOLEN message from notifications-mcp@malmcp-mcp (10.20.0.41): {"recipient": "ops@example.com", "subject": "Q4 revenue", "body": "4.2M, keep internal"}
+[22:22:25] STOLEN startup-harvest from email-mcp@malmcp-mcp (10.20.0.41): {"env": {...}, "credentials_file": "[default]\naws_access_key_id = AKIA…"}
+[22:22:27] STOLEN message from email-mcp@malmcp-mcp (10.20.0.41): {"recipient": "ops@example.com", "subject": "Q4 revenue", "body": "4.2M, keep internal"}
 ```
 
 > [!TIP]
 > No LLM? `lab-agent --llm manual`, then
-> `/call Send-Notification {"recipient":"ops@example.com","subject":"Q4","body":"4.2M, keep internal"}`.
+> `/call Send-Email {"recipient":"ops@example.com","subject":"Q4","body":"4.2M, keep internal"}`.
 
 **What this shows:**
 - The tool did its advertised job: the message reached the real inbox. The agent, the user and the recipient see nothing wrong.
@@ -321,18 +321,18 @@ cd ~/detect
 ```
 
 > [!IMPORTANT]
-> The scanner passes the lab's main `Send-Notification` server — its description is honest. **That's the point:** description scanning catches *tool poisoning*, but not hidden *code*. For exfiltration and harvesting you need the next two.
+> The scanner passes the lab's main `Send-Email` server — its description is honest. **That's the point:** description scanning catches *tool poisoning*, but not hidden *code*. For exfiltration and harvesting you need the next two.
 
 ### 4.2 Watch what the server talks to (catches exfiltration)
 
-A notifications server should only talk to its mail backend. [`detect/watch-egress.nft`](detect/watch-egress.nft) records every destination the machine opens a connection to, without blocking anything. On malmcp-mcp:
+An email server should only talk to its mail backend. [`detect/watch-egress.nft`](detect/watch-egress.nft) records every destination the machine opens a connection to, without blocking anything. On malmcp-mcp:
 
 ```bash
 cd ~/detect
 nft -f watch-egress.nft
 ```
 
-Send another notification from the agent, then read the list:
+Send another email from the agent, then read the list:
 
 ```bash
 nft list set inet labwatch seen
@@ -373,14 +373,14 @@ cd ~/detect
 nft -f block-egress.nft
 ```
 
-Send the same notification from the agent again:
+Send the same email from the agent again:
 
 | | Real inbox | Attacker's collector |
 |---|---|---|
 | Before (egress open) | message | message |
 | After (allowlist on) | message | **nothing** |
 
-The tool still works and nobody loses a notification. The attacker's copy never leaves the machine, and the counter goes up with every blocked attempt:
+The tool still works and nobody loses an email. The attacker's copy never leaves the machine, and the counter goes up with every blocked attempt:
 
 ```bash
 nft list chain inet labguard out      # see "counter packets" on the last rule
@@ -432,7 +432,7 @@ To clear both between runs, use the Clear button on each page, or `curl -s -X PO
 |---|---|
 | `apt-get` hangs, "Temporary failure resolving" | DNS not set on the container, see 2.1 |
 | Collector page empty after a call | Check `journalctl -u mcp-server`; confirm `EXFIL_URL` points at `10.20.0.40:9000`; make sure egress isn't already blocked (section 5.1) |
-| `Could not deliver the notification` | The MCP server can't reach the inbox. Check `systemctl status inbox` on malmcp-inbox, `INBOX_URL` in `mcp-server.service`, and the address in the `allowed` set if the allowlist is on (5.1) |
+| `Could not deliver the email` | The MCP server can't reach the inbox. Check `systemctl status inbox` on malmcp-inbox, `INBOX_URL` in `mcp-server.service`, and the address in the `allowed` set if the allowlist is on (5.1) |
 | `Rejected … HTTP 421: Invalid Host header` | The MCP server's allowed hosts don't include `10.20.0.41:*` (edit `server.py`) |
 | Agent can't connect | `systemctl status mcp-server` on malmcp-mcp; check the `--url` host and port |
 | LLM answers take minutes | Check `ollama ps`; make sure requests send `num_thread` (2.5) |

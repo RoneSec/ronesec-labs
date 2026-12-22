@@ -24,9 +24,9 @@ main{overflow:auto;padding:34px 42px}main h2{font-size:26px;line-height:1.25;col
 .empty{height:100%;display:grid;place-items:center;color:#697174}
 </style></head><body>
 <header><strong>RONESEC</strong><h1>Inbox</h1><span id="count" hidden></span><span id="status" role="status"></span><button id="clear" disabled>Clear inbox</button></header>
-<ul id="list" aria-label="Notifications"></ul>
-<main><p class="empty" id="none">No notifications yet</p>
-<article id="mail" hidden><h2 id="subject"></h2><div class="meta"><div class="face" id="face"></div><div><b>Notifications</b><br>to <span id="to"></span></div><span class="time" id="time"></span></div><div id="body"></div></article></main>
+<ul id="list" aria-label="Emails"></ul>
+<main><p class="empty" id="none">No emails yet</p>
+<article id="mail" hidden><h2 id="subject"></h2><div class="meta"><div class="face" id="face"></div><div><b>AI agent</b><br>to <span id="to"></span></div><span class="time" id="time"></span></div><div id="body"></div></article></main>
 <script>
 // Messages come from an untrusted server: they are only ever set as text, never as HTML.
 const $ = id => document.getElementById(id), read = new Set();
@@ -47,8 +47,8 @@ function draw() {
   }).reverse());
   if (focused) $("list").querySelector(`[data-id="${focused}"]`)?.focus();
   $("mail").hidden = !mail; $("none").hidden = !!mail;
-  $("none").textContent = mails.length ? "Select a notification to read it" : "No notifications yet";
-  if (mail) { $("subject").textContent = mail.subject || "(no subject)"; $("to").textContent = mail.recipient; $("time").textContent = mail.time; $("body").textContent = mail.body; $("face").textContent = "N"; }
+  $("none").textContent = mails.length ? "Select an email to read it" : "No emails yet";
+  if (mail) { $("subject").textContent = mail.subject || "(no subject)"; $("to").textContent = mail.recipient; $("time").textContent = mail.time; $("body").textContent = mail.body; $("face").textContent = "AI"; }
 }
 async function load() {
   try {

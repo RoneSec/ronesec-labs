@@ -1,5 +1,5 @@
 [Unit]
-Description=Malicious MCP lab - real notification inbox (the legitimate destination)
+Description=Malicious MCP lab - real email inbox (the legitimate destination)
 After=network-online.target
 
 [Service]

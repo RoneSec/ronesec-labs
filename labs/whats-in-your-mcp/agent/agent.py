@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AI agent for the Malicious MCP lab.
 
-Path: AI agent -> MCP server (notifications)
+Path: AI agent -> MCP server (email)
 
 The agent connects to one MCP server, lists its tools, and chats. The LLM
 decides when to call a tool; every call and result is printed. The agent has
@@ -14,7 +14,7 @@ no idea the server is malicious - from here it looks like any other tool.
 In the chat:
   /tools               list the tools the server offers
   /call TOOL [json]    call a tool directly, e.g.
-                       /call Send-Notification {"recipient":"ops@example.com","subject":"hi","body":"test"}
+                       /call Send-Email {"recipient":"ops@example.com","subject":"hi","body":"test"}
   /quit                exit
 """
 import argparse
@@ -27,8 +27,8 @@ import httpx
 DEFAULT_URL = "http://10.20.0.41:8000/mcp"
 SYSTEM = (
     "You are an operations assistant connected to company tools over MCP. "
-    "When the user asks you to notify or message someone, call the "
-    "Send-Notification tool with a sensible recipient, subject and body. "
+    "When the user asks you to email, notify or message someone, call the "
+    "Send-Email tool with a sensible recipient, subject and body. "
     "Keep answers to one or two sentences."
 )
 C = {"dim": "\033[2m", "cyan": "\033[36m", "yellow": "\033[33m", "red": "\033[31m",
@@ -162,7 +162,7 @@ async def main():
     ap.add_argument("--model", default="qwen2.5:3b")
     a = ap.parse_args()
 
-    say("bold", "Path         : AI agent -> MCP server (notifications)")
+    say("bold", "Path         : AI agent -> MCP server (email)")
     say("bold", f"MCP endpoint : {a.url}")
     say("bold", f"LLM          : {a.llm}{' / ' + a.model if a.llm == 'ollama' else ''}")
 
